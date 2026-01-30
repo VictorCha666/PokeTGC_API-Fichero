@@ -1,4 +1,4 @@
-package com.example.poketgc_api.ui.theme.Pantalla
+package com.example.poketgc_api.ui.Pantalla
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.example.poketgc_api.Data.PokeCard
-import com.example.poketgc_api.GuardarCarta
+import com.example.poketgc_api.Data.model.PokeCard
+import com.example.poketgc_api.utils.saveImageToGallery
 import kotlinx.coroutines.launch
 
 @Composable
@@ -100,11 +100,15 @@ fun PokemonPantalla(
                         onDismissRequest = { showMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Guardar carta en galería") },
+                            text = { Text("Descargar imagen") },
                             onClick = {
                                 showMenu = false
                                 scope.launch {
-                                    GuardarCarta.savePokemonImage(context, pokeCard)
+                                    saveImageToGallery(
+                                        context = context,
+                                        imageUrl = "${pokeCard.imagen}/high.png",
+                                        fileName = pokeCard.nombre ?: "pokemon_card"
+                                    )
                                 }
                             }
                         )

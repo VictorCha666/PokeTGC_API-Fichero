@@ -1,4 +1,4 @@
-package com.example.poketgc_api.Data
+package com.example.poketgc_api.Data.remote
 
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory

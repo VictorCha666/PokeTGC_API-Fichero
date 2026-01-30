@@ -1,4 +1,4 @@
-package com.example.poketgc_api.Data
+package com.example.poketgc_api.Data.model
 
 import com.google.gson.annotations.SerializedName
 

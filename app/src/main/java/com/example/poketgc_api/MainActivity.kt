@@ -21,7 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.poketgc_api.Data.*
-import com.example.poketgc_api.ui.theme.Pantalla.PokemonPantalla
+import com.example.poketgc_api.Data.local.AppDatabase
+import com.example.poketgc_api.Data.local.ListCardEntity
+import com.example.poketgc_api.Data.local.PokemonDAO
+import com.example.poketgc_api.Data.model.PokeCard
+import com.example.poketgc_api.Data.remote.TcgDexApi
+import com.example.poketgc_api.ui.Pantalla.PokemonPantalla
 import com.example.poketgc_api.ui.theme.PokeTGC_APITheme
 import kotlinx.coroutines.launch
 import retrofit2.Retrofit
@@ -36,7 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         
         // Inicialización de persistencia: DataStore para ajustes y Room para la base de datos
-        val settingsManager = SettingsManager(this)
+        val settingsManager = ManagerAjustes(this)
         val database = AppDatabase.getDatabase(this)
         val dao = database.pokemonDao()
 
@@ -78,15 +83,15 @@ enum class Screen {
  * Vincula una entidad de la base de datos con una lista reactiva de cartas.
  */
 class UserListUI(
-    val entity: UserListEntity,
-    val cards: MutableList<PokemonCard> = mutableStateListOf()
+    val entity: UsuarioEntidadLista,
+    val cards: MutableList<PokeCard> = mutableStateListOf()
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: PokemonDao) {
+fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: PokemonDAO) {
     // ESTADOS DE DATOS
-    var cards by remember { mutableStateOf<List<PokemonCard>>(emptyList()) } // Cartas descargadas de la API
+    var cards by remember { mutableStateOf<List<PokeCard>>(emptyList()) } // Cartas descargadas de la API
     val userLists = remember { mutableStateListOf<UserListUI>() } // Listas del usuario cargadas de Room
     var activeList by remember { mutableStateOf<UserListUI?>(null) } // Lista seleccionada actualmente
     
@@ -140,7 +145,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     dao.getCardsForList(entity.id).collect { cardEntities ->
                         uiList.cards.clear()
                         uiList.cards.addAll(cardEntities.map {
-                            PokemonCard(it.cardId, it.localId, it.nombre, it.imagen, it.rarity, it.types?.split(","))
+                            PokeCard(it.cardId, it.localId, it.nombre, it.imagen, it.rarity, it.types?.split(","))
                         })
                     }
                 }
@@ -206,7 +211,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                 Button(onClick = {
                     if (newListName.isNotBlank()) {
                         scope.launch {
-                            dao.insertList(UserListEntity(name = newListName))
+                            dao.insertList(UsuarioEntidadLista(name = newListName))
                             newListName = ""
                             showNewListDialog = false
                         }
@@ -299,7 +304,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     Screen.Home -> {
                         if (isLoading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF4CAF50))
                         else LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(8.dp)) {
-                            items(filteredAndSortedCards) { card ->
+                            items(items = filteredAndSortedCards) { card ->
                                 PokemonPantalla(pokemonCard = card, isAdded = false, onToggleList = {})
                             }
                         }
@@ -307,7 +312,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     // PANTALLA: Gestión de Listas (Vista de carpetas)
                     Screen.MyLists -> {
                         LazyColumn(Modifier.fillMaxSize().padding(8.dp)) {
-                            items(userLists) { list ->
+                            items(items = userLists) { list ->
                                 Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { activeList = list; currentScreen = Screen.ViewList }) {
                                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Folder, null, tint = Color(0xFF4CAF50))
@@ -325,7 +330,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     Screen.ViewList -> {
                         activeList?.let { list ->
                             LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(8.dp)) {
-                                items(list.cards) { card ->
+                                items(items = list.cards) { card ->
                                     PokemonPantalla(pokemonCard = card, isAdded = true, onToggleList = { scope.launch { dao.deleteCardFromList(list.entity.id, it.id) } })
                                 }
                             }
@@ -335,20 +340,22 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     Screen.EditList -> {
                         activeList?.let { list ->
                             LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(8.dp)) {
-                                items(filteredAndSortedCards) { card ->
+                                items(items = filteredAndSortedCards) { card ->
                                     val inList = list.cards.any { it.id == card.id }
                                     PokemonPantalla(pokemonCard = card, isAdded = inList, onToggleList = { selected ->
                                         scope.launch {
                                             if (inList) dao.deleteCardFromList(list.entity.id, selected.id)
-                                            else dao.insertCard(ListCardEntity(
-                                                listId = list.entity.id, 
-                                                cardId = selected.id, 
-                                                localId = selected.localId, 
-                                                nombre = selected.nombre, 
-                                                imagen = selected.imagen, 
-                                                rarity = selected.rarity, 
-                                                types = selected.types?.joinToString(",")
-                                            ))
+                                            else dao.insertCard(
+                                                ListCardEntity(
+                                                    listId = list.entity.id,
+                                                    cardId = selected.id,
+                                                    localId = selected.localId,
+                                                    nombre = selected.nombre,
+                                                    imagen = selected.imagen,
+                                                    rarity = selected.rarity,
+                                                    types = selected.types?.joinToString(",")
+                                                )
+                                            )
                                         }
                                     })
                                 }

@@ -1,5 +1,6 @@
-package com.example.poketgc_api.Data
+package com.example.poketgc_api.Data.remote
 
+import com.example.poketgc_api.Data.model.PokeCard
 import retrofit2.http.GET
 import retrofit2.http.Path
 
