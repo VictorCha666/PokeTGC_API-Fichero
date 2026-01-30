@@ -4,7 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -13,16 +22,61 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.poketgc_api.Data.*
+import com.example.poketgc_api.Data.ListCardEntity
+import com.example.poketgc_api.Data.ManagerAjustes
+import com.example.poketgc_api.Data.UsuarioEntidadLista
 import com.example.poketgc_api.Data.local.AppDatabase
-import com.example.poketgc_api.Data.local.ListCardEntity
 import com.example.poketgc_api.Data.local.PokemonDAO
 import com.example.poketgc_api.Data.model.PokeCard
 import com.example.poketgc_api.Data.remote.TcgDexApi
@@ -39,7 +93,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         // Inicialización de persistencia: DataStore para ajustes y Room para la base de datos
         val settingsManager = ManagerAjustes(this)
         val database = AppDatabase.getDatabase(this)
@@ -92,9 +146,10 @@ class UserListUI(
 fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: PokemonDAO) {
     // ESTADOS DE DATOS
     var cards by remember { mutableStateOf<List<PokeCard>>(emptyList()) } // Cartas descargadas de la API
-    val userLists = remember { mutableStateListOf<UserListUI>() } // Listas del usuario cargadas de Room
+    val userLists =
+        remember { mutableStateListOf<UserListUI>() } // Listas del usuario cargadas de Room
     var activeList by remember { mutableStateOf<UserListUI?>(null) } // Lista seleccionada actualmente
-    
+
     // ESTADOS DE UI
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -106,7 +161,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
     var showFilterDialog by remember { mutableStateOf(false) }
     var selectedRarity by remember { mutableStateOf("Todas") }
     var selectedType by remember { mutableStateOf("Todos") }
-    
+
     var showNewListDialog by remember { mutableStateOf(false) }
     var newListName by remember { mutableStateOf("") }
 
@@ -145,7 +200,14 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     dao.getCardsForList(entity.id).collect { cardEntities ->
                         uiList.cards.clear()
                         uiList.cards.addAll(cardEntities.map {
-                            PokeCard(it.cardId, it.localId, it.nombre, it.imagen, it.rarity, it.types?.split(","))
+                            PokeCard(
+                                it.cardId,
+                                it.localId,
+                                it.nombre,
+                                it.imagen,
+                                it.rarity,
+                                it.types?.split(",")
+                            )
                         })
                     }
                 }
@@ -154,22 +216,29 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
     }
 
     // LÓGICA: Filtrado y ordenación de la lista mostrada
-    val filteredAndSortedCards = remember(cards, isAscending, searchQuery, selectedRarity, selectedType) {
-        cards.filter { card ->
-            val matchesSearch = searchQuery.isEmpty() || (card.nombre?.contains(searchQuery, ignoreCase = true) ?: false)
-            val matchesRarity = selectedRarity == "Todas" || card.rarity == selectedRarity
-            val matchesType = selectedType == "Todos" || (card.types?.contains(selectedType) ?: false)
-            val isNotUnown = card.nombre != "Unown" && !card.imagen.isNullOrEmpty()
-            matchesSearch && matchesRarity && matchesType && isNotUnown
-        }.let { list ->
-            if (isAscending) list.sortedBy { it.localId }
-            else list.sortedByDescending { it.localId }
+    val filteredAndSortedCards =
+        remember(cards, isAscending, searchQuery, selectedRarity, selectedType) {
+            cards.filter { card ->
+                val matchesSearch =
+                    searchQuery.isEmpty() || (card.nombre?.contains(searchQuery, ignoreCase = true)
+                        ?: false)
+                val matchesRarity = selectedRarity == "Todas" || card.rarity == selectedRarity
+                val matchesType =
+                    selectedType == "Todos" || (card.types?.contains(selectedType) ?: false)
+                val isNotUnown = card.nombre != "Unown" && !card.imagen.isNullOrEmpty()
+                matchesSearch && matchesRarity && matchesType && isNotUnown
+            }.let { list ->
+                if (isAscending) list.sortedBy { it.localId }
+                else list.sortedByDescending { it.localId }
+            }
         }
-    }
 
     // Listas dinámicas para los filtros
-    val rarities = remember(cards) { listOf("Todas") + cards.mapNotNull { it.rarity }.distinct().sorted() }
-    val types = remember(cards) { listOf("Todos") + cards.flatMap { it.types ?: emptyList() }.distinct().sorted() }
+    val rarities =
+        remember(cards) { listOf("Todas") + cards.mapNotNull { it.rarity }.distinct().sorted() }
+    val types = remember(cards) {
+        listOf("Todos") + cards.flatMap { it.types ?: emptyList() }.distinct().sorted()
+    }
 
     // DIÁLOGO DE FILTROS
     if (showFilterDialog) {
@@ -180,22 +249,38 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text("Rareza", style = MaterialTheme.typography.titleSmall)
                     rarities.forEach { rarity ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { selectedRarity = rarity }) {
-                            RadioButton(selected = selectedRarity == rarity, onClick = { selectedRarity = rarity })
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedRarity = rarity }) {
+                            RadioButton(
+                                selected = selectedRarity == rarity,
+                                onClick = { selectedRarity = rarity })
                             Text(rarity)
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     Text("Tipo", style = MaterialTheme.typography.titleSmall)
                     types.forEach { type ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { selectedType = type }) {
-                            RadioButton(selected = selectedType == type, onClick = { selectedType = type })
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedType = type }) {
+                            RadioButton(
+                                selected = selectedType == type,
+                                onClick = { selectedType = type })
                             Text(type)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showFilterDialog = false }) { Text("Aceptar") } }
+            confirmButton = {
+                TextButton(onClick = {
+                    showFilterDialog = false
+                }) { Text("Aceptar") }
+            }
         )
     }
 
@@ -205,7 +290,10 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
             onDismissRequest = { showNewListDialog = false },
             title = { Text("Nueva Lista") },
             text = {
-                TextField(value = newListName, onValueChange = { newListName = it }, placeholder = { Text("Nombre de la lista") })
+                TextField(
+                    value = newListName,
+                    onValueChange = { newListName = it },
+                    placeholder = { Text("Nombre de la lista") })
             },
             confirmButton = {
                 Button(onClick = {
@@ -218,7 +306,11 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     }
                 }) { Text("Crear") }
             },
-            dismissButton = { TextButton(onClick = { showNewListDialog = false }) { Text("Cancelar") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    showNewListDialog = false
+                }) { Text("Cancelar") }
+            }
         )
     }
 
@@ -227,7 +319,11 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
-                Text("PokeTGC Menu", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "PokeTGC Menu",
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.titleLarge
+                )
                 HorizontalDivider()
                 // Navegación a Inicio
                 NavigationDrawerItem(
@@ -240,12 +336,19 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                 NavigationDrawerItem(
                     label = { Text("Mis Listas (${userLists.size})") },
                     selected = currentScreen == Screen.MyLists,
-                    onClick = { currentScreen = Screen.MyLists; scope.launch { drawerState.close() } },
+                    onClick = {
+                        currentScreen = Screen.MyLists; scope.launch { drawerState.close() }
+                    },
                     icon = { Icon(Icons.Default.List, null) }
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 // Interruptor de Modo Oscuro
-                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(if (isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode, null)
                     Spacer(modifier = Modifier.width(16.dp))
                     Text("Modo Oscuro")
@@ -259,7 +362,7 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
             topBar = {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = { 
+                        IconButton(onClick = {
                             // Control de retroceso según la pantalla actual
                             when (currentScreen) {
                                 Screen.ViewList -> currentScreen = Screen.MyLists
@@ -267,26 +370,62 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                                 else -> scope.launch { drawerState.open() }
                             }
                         }) {
-                            Icon(if (currentScreen == Screen.ViewList || currentScreen == Screen.EditList) Icons.Default.ArrowBack else Icons.Default.Menu, null, tint = Color.White)
+                            Icon(
+                                if (currentScreen == Screen.ViewList || currentScreen == Screen.EditList) Icons.Default.ArrowBack else Icons.Default.Menu,
+                                null,
+                                tint = Color.White
+                            )
                         }
                     },
-                    title = { 
+                    title = {
                         if (currentScreen == Screen.EditList) {
                             // Barra de búsqueda en modo edición
-                            TextField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = { Text("Buscar...", color = Color.White.copy(alpha = 0.7f)) }, singleLine = true, colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, cursorColor = Color.White, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                            TextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = {
+                                    Text(
+                                        "Buscar...",
+                                        color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                },
+                                singleLine = true,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    cursorColor = Color.White,
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White
+                                )
+                            )
                         } else {
-                            Text(if (currentScreen == Screen.ViewList) activeList?.entity?.name ?: "Lista" else "PokeTGC API", color = Color.White)
+                            Text(
+                                if (currentScreen == Screen.ViewList) activeList?.entity?.name
+                                    ?: "Lista" else "PokeTGC API", color = Color.White
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF4CAF50)),
                     actions = {
                         // Filtros y ordenación disponibles en Inicio y Edición
                         if (currentScreen == Screen.Home || currentScreen == Screen.EditList) {
-                            IconButton(onClick = { showFilterDialog = true }) { Icon(Icons.Default.FilterList, null, tint = Color.White) }
-                            IconButton(onClick = { isAscending = !isAscending }) { Icon(if (isAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward, null, tint = Color.White) }
+                            IconButton(onClick = {
+                                showFilterDialog = true
+                            }) { Icon(Icons.Default.FilterList, null, tint = Color.White) }
+                            IconButton(onClick = {
+                                isAscending = !isAscending
+                            }) {
+                                Icon(
+                                    if (isAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                                    null,
+                                    tint = Color.White
+                                )
+                            }
                         } else if (currentScreen == Screen.ViewList) {
                             // Botón para entrar en modo edición desde una lista
-                            IconButton(onClick = { currentScreen = Screen.EditList }) { Icon(Icons.Default.Add, null, tint = Color.White) }
+                            IconButton(onClick = {
+                                currentScreen = Screen.EditList
+                            }) { Icon(Icons.Default.Add, null, tint = Color.White) }
                         }
                     }
                 )
@@ -294,33 +433,69 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
             floatingActionButton = {
                 // Botón para crear nueva lista (solo en Mis Listas)
                 if (currentScreen == Screen.MyLists) {
-                    ExtendedFloatingActionButton(onClick = { showNewListDialog = true }, icon = { Icon(Icons.Default.Create, null) }, text = { Text("Nueva Lista") }, containerColor = Color(0xFF4CAF50), contentColor = Color.White)
+                    ExtendedFloatingActionButton(
+                        onClick = { showNewListDialog = true },
+                        icon = { Icon(Icons.Default.Create, null) },
+                        text = { Text("Nueva Lista") },
+                        containerColor = Color(0xFF4CAF50),
+                        contentColor = Color.White
+                    )
                 }
             }
         ) { padding ->
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Box(modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)) {
                 when (currentScreen) {
                     // PANTALLA: Inicio (Explorar todas las cartas)
                     Screen.Home -> {
-                        if (isLoading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF4CAF50))
-                        else LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(8.dp)) {
+                        if (isLoading) CircularProgressIndicator(
+                            Modifier.align(Alignment.Center),
+                            color = Color(0xFF4CAF50)
+                        )
+                        else LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(8.dp)
+                        ) {
                             items(items = filteredAndSortedCards) { card ->
-                                PokemonPantalla(pokemonCard = card, isAdded = false, onToggleList = {})
+                                PokemonPantalla(pokeCard = card, isAdded = false, onToggleList = {})
                             }
                         }
                     }
                     // PANTALLA: Gestión de Listas (Vista de carpetas)
                     Screen.MyLists -> {
-                        LazyColumn(Modifier.fillMaxSize().padding(8.dp)) {
+                        LazyColumn(Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)) {
                             items(items = userLists) { list ->
-                                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { activeList = list; currentScreen = Screen.ViewList }) {
-                                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .clickable {
+                                            activeList = list; currentScreen = Screen.ViewList
+                                        }) {
+                                    Row(
+                                        Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Icon(Icons.Default.Folder, null, tint = Color(0xFF4CAF50))
                                         Spacer(Modifier.width(16.dp))
-                                        Column { Text(list.entity.name); Text("${list.cards.size} cartas", style = MaterialTheme.typography.bodySmall) }
+                                        Column {
+                                            Text(list.entity.name); Text(
+                                            "${list.cards.size} cartas",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        }
                                         Spacer(Modifier.weight(1f))
                                         // Borrar lista de la base de datos
-                                        IconButton(onClick = { scope.launch { dao.deleteList(list.entity) } }) { Icon(Icons.Default.Delete, null, tint = Color.Gray) }
+                                        IconButton(onClick = { scope.launch { dao.deleteList(list.entity) } }) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                null,
+                                                tint = Color.Gray
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -329,9 +504,22 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     // PANTALLA: Visualización de una lista (Contenido guardado)
                     Screen.ViewList -> {
                         activeList?.let { list ->
-                            LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(8.dp)) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                contentPadding = PaddingValues(8.dp)
+                            ) {
                                 items(items = list.cards) { card ->
-                                    PokemonPantalla(pokemonCard = card, isAdded = true, onToggleList = { scope.launch { dao.deleteCardFromList(list.entity.id, it.id) } })
+                                    PokemonPantalla(
+                                        pokeCard = card,
+                                        isAdded = true,
+                                        onToggleList = { selected ->
+                                            scope.launch {
+                                                val cardId = selected.id ?: return@launch
+                                                dao.deleteCardFromList(list.entity.id, cardId)
+                                            }
+                                        }
+                                    )
+
                                 }
                             }
                         }
@@ -339,25 +527,44 @@ fun PokemonApp(isDarkMode: Boolean, onDarkModeToggle: (Boolean) -> Unit, dao: Po
                     // PANTALLA: Edición de lista (Añadir/Quitar cartas de Room)
                     Screen.EditList -> {
                         activeList?.let { list ->
-                            LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(8.dp)) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                contentPadding = PaddingValues(8.dp)
+                            ) {
                                 items(items = filteredAndSortedCards) { card ->
                                     val inList = list.cards.any { it.id == card.id }
-                                    PokemonPantalla(pokemonCard = card, isAdded = inList, onToggleList = { selected ->
-                                        scope.launch {
-                                            if (inList) dao.deleteCardFromList(list.entity.id, selected.id)
-                                            else dao.insertCard(
-                                                ListCardEntity(
-                                                    listId = list.entity.id,
-                                                    cardId = selected.id,
-                                                    localId = selected.localId,
-                                                    nombre = selected.nombre,
-                                                    imagen = selected.imagen,
-                                                    rarity = selected.rarity,
-                                                    types = selected.types?.joinToString(",")
-                                                )
-                                            )
+                                    PokemonPantalla(
+                                        pokeCard = card,
+                                        isAdded = inList,
+                                        onToggleList = { selected ->
+                                            scope.launch {
+                                                val cardId = selected.id ?: return@launch
+
+                                                if (inList) {
+                                                    dao.deleteCardFromList(list.entity.id, cardId)
+                                                } else {
+                                                    selected.localId?.let {
+                                                        dao.insertCard(
+                                                            com.example.poketgc_api.Data.local.ListCardEntity(
+                                                                listId = list.entity.id,
+                                                                cardId = cardId,
+                                                                localId = it,
+                                                                nombre = selected.nombre,
+                                                                imagen = selected.imagen,
+                                                                rarity = selected.rarity,
+                                                                types = selected.types?.joinToString(
+                                                                    ","
+                                                                )
+                                                            )
+                                                        )
+                                                    }
+
+
+                                                }
+                                            }
                                         }
-                                    })
+                                    )
+
                                 }
                             }
                         }

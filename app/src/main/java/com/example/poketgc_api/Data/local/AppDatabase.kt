@@ -23,11 +23,15 @@ abstract class AppDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "poketgc.db" //nombre del fichero real en el movil
-                ).build()
+                    "poketgc.db"
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
+
                 INSTANCE = instance
                 instance
             }
         }
+
     }
 }
