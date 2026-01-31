@@ -1,9 +1,18 @@
 package com.example.poketgc_api.ui.Pantalla
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
@@ -30,7 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.poketgc_api.Data.model.PokeCard
 import com.example.poketgc_api.utils.saveImageToGallery
@@ -57,16 +66,21 @@ fun PokemonPantalla(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(context = LocalContext.current)
-                    .data("${pokeCard.imagen}/high.png")
-                    .crossfade(true)
-                    .build(),
+            val imageRequest = ImageRequest.Builder(context = LocalContext.current)
+                .data("${pokeCard.imagen}/high.png")
+                .crossfade(true)
+                .build()
+
+            SubcomposeAsyncImage(
+                model = imageRequest,
                 contentDescription = pokeCard.nombre,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().aspectRatio(2.5f / 3.5f),
+                loading = {
+                    LoadingAnimation()
+                }
             )
-            
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -79,7 +93,7 @@ fun PokemonPantalla(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium
                 )
-                
+
                 IconButton(onClick = { onToggleList(pokeCard) }) {
                     Icon(
                         imageVector = if (isAdded) Icons.Default.Delete else Icons.Default.Add,
@@ -117,4 +131,24 @@ fun PokemonPantalla(
             }
         }
     }
+}
+
+//Animación de carga
+@Composable
+fun LoadingAnimation() {
+    val transition = rememberInfiniteTransition()
+    val alpha by transition.animateFloat(
+        initialValue = 0.5f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.LightGray.copy(alpha = alpha))
+    )
 }
