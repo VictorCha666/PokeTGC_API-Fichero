@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,11 +38,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.poketgc_api.Data.model.PokeCard
-import com.example.poketgc_api.utils.saveImageToGallery
-import kotlinx.coroutines.launch
+import com.example.poketgc_api.worker.DownloadWorker
 
 @Composable
 fun PokemonPantalla(
@@ -52,7 +53,6 @@ fun PokemonPantalla(
     onToggleList: (PokeCard) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var showMenu by remember { mutableStateOf(false) }
 
     Card(
@@ -75,7 +75,9 @@ fun PokemonPantalla(
                 model = imageRequest,
                 contentDescription = pokeCard.nombre,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().aspectRatio(2.5f / 3.5f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2.5f / 3.5f),
                 loading = {
                     LoadingAnimation()
                 }
@@ -117,13 +119,13 @@ fun PokemonPantalla(
                             text = { Text("Descargar imagen") },
                             onClick = {
                                 showMenu = false
-                                scope.launch {
-                                    saveImageToGallery(
-                                        context = context,
-                                        imageUrl = "${pokeCard.imagen}/high.png",
-                                        fileName = pokeCard.nombre ?: "pokemon_card"
-                                    )
-                                }
+                                val downloadWorkRequest = OneTimeWorkRequestBuilder<DownloadWorker>()
+                                    .setInputData(workDataOf(
+                                        "IMAGE_URL" to "${pokeCard.imagen}/high.png",
+                                        "FILE_NAME" to (pokeCard.nombre ?: "pokemon_card")
+                                    ))
+                                    .build()
+                                WorkManager.getInstance(context).enqueue(downloadWorkRequest)
                             }
                         )
                     }
