@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
@@ -81,6 +82,7 @@ import com.example.poketgc_api.Data.local.PokemonDAO
 import com.example.poketgc_api.Data.model.PokeCard
 import com.example.poketgc_api.Data.remote.TcgDexApi
 import com.example.poketgc_api.ui.Authenticator.PantallaLogin
+import com.example.poketgc_api.ui.Pantalla.CameraPantalla
 import com.example.poketgc_api.ui.Pantalla.PokemonPantalla
 import com.example.poketgc_api.ui.theme.PokeTGC_APITheme
 import com.example.poketgc_api.ui.viewmodels.AuthViewModelFactory
@@ -144,7 +146,7 @@ class MainActivity : ComponentActivity() {
      * Enumeración para controlar la navegación entre las diferentes pantallas.
      */
     enum class Screen {
-        Home, MyLists, ViewList, EditList
+        Home, MyLists, ViewList, EditList, Camera
     }
 
     /**
@@ -350,26 +352,21 @@ class MainActivity : ComponentActivity() {
                     )
 
                     NavigationDrawerItem(
-                        label = { Text("Cerrar sesión") },
-                        selected = false,
+                        label = { Text("Escanear Carta") },
+                        selected = currentScreen == Screen.Camera,
                         onClick = {
-                            onLogout()
+                            currentScreen = Screen.Camera
                             scope.launch { drawerState.close() }
                         },
-                        icon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                null
-                            )
-                        } // puedes usar ExitToApp si lo tienes
+                        icon = { Icon(Icons.Default.CameraAlt, null) }
                     )
 
-                    // Navegación a Mis Listas
                     NavigationDrawerItem(
                         label = { Text("Mis Listas (${userLists.size})") },
                         selected = currentScreen == Screen.MyLists,
                         onClick = {
-                            currentScreen = Screen.MyLists; scope.launch { drawerState.close() }
+                            currentScreen = Screen.MyLists
+                            scope.launch { drawerState.close() }
                         },
                         icon = { Icon(Icons.Default.List, null) }
                     )
@@ -400,15 +397,18 @@ class MainActivity : ComponentActivity() {
                             IconButton(onClick = {
                                 // Control de retroceso según la pantalla actual
                                 when (currentScreen) {
+                                    Screen.Camera -> currentScreen = Screen.Home
                                     Screen.ViewList -> currentScreen = Screen.MyLists
                                     Screen.EditList -> currentScreen = Screen.ViewList
                                     else -> scope.launch { drawerState.open() }
                                 }
                             }) {
                                 Icon(
-                                    if (currentScreen == Screen.ViewList || currentScreen == Screen.EditList) Icons.Default.ArrowBack else Icons.Default.Menu,
+                                    if (currentScreen != Screen.Home && currentScreen != Screen.MyLists)
+                                        Icons.Default.ArrowBack else Icons.Default.Menu,
                                     null,
                                     tint = Color.White
+
                                 )
                             }
                         },
@@ -484,6 +484,9 @@ class MainActivity : ComponentActivity() {
                         .padding(padding)
                 ) {
                     when (currentScreen) {
+                        Screen.Camera -> {
+                            CameraPantalla()
+                        }
                         // PANTALLA: Inicio (Explorar todas las cartas)
                         Screen.Home -> {
                             if (isLoading) CircularProgressIndicator(
