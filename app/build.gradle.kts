@@ -49,7 +49,15 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    
+
+    // Credential Manager y Google ID
+    implementation("androidx.credentials:credentials:1.2.2")
+    implementation("androidx.credentials:credentials-play-services-auth:1.2.2")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
+    //compose
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
+
     // Material Icons Extended
     implementation("androidx.compose.material:material-icons-extended")
     
